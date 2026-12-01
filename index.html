@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>AetherRP — Grok Roleplay</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #181b24;
+      --surface-2: #222634;
+      --border: #2e3446;
+      --accent: #7c5cff;
+      --accent-hover: #6a48f5;
+      --text: #eceef4;
+      --text-muted: #949bb0;
+      --user-msg: #282342;
+      --ai-msg: #1b1f2b;
+      --danger: #e05260;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .char-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .avatar-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), #c06cff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 16px;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .avatar-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .char-meta h1 {
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .char-meta span {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    button:active { transform: scale(0.97); }
+    button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    button.danger { border-color: var(--danger); color: var(--danger); }
+
+    /* Chat Area */
+    #chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .msg {
+      max-width: 88%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      line-height: 1.55;
+      font-size: 14.5px;
+      position: relative;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--user-msg);
+      border: 1px solid #3c3463;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--ai-msg);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg em {
+      color: #a8b2d1;
+      font-style: italic;
+    }
+
+    .msg strong {
+      color: #fff;
+    }
+
+    .msg-tools {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .msg-tools span {
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .msg-tools span:hover {
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+    }
+
+    /* Input Area */
+    .input-bar {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    #user-input {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14.5px;
+      max-height: 130px;
+      min-height: 42px;
+      resize: none;
+      outline: none;
+      line-height: 1.4;
+    }
+
+    #send-btn {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: 12px;
+    }
+
+    /* Drawer / Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-header {
+      background: var(--surface);
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #c5cbe0;
+    }
+
+    .field small {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      width: 100%;
+    }
+
+    textarea {
+      min-height: 95px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    textarea.tall {
+      min-height: 160px;
+    }
+
+    .char-list {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .char-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12.5px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .char-chip.active {
+      border-color: var(--accent);
+      background: rgba(124, 92, 255, 0.2);
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .typing {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      padding: 4px 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="char-header">
+      <div class="avatar-badge" id="header-avatar">A</div>
+      <div class="char-meta">
+        <h1 id="header-name">Karakter Seçilmedi</h1>
+        <span id="header-model">grok-3-beta</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button onclick="openModal('char-modal')">Karakter</button>
+      <button onclick="openModal('settings-modal')">API</button>
+    </div>
+  </header>
+
+  <div id="chat-container"></div>
+  <div class="typing" id="typing-indicator">Karakter yazıyor...</div>
+
+  <div class="input-bar">
+    <textarea id="user-input" rows="1" placeholder="Mesajını veya eylemini (*yürür*) yaz..."></textarea>
+    <button class="primary" id="send-btn" onclick="sendMessage()">Gönder</button>
+  </div>
+
+  <!-- KARAKTER & SENARYO MODALI -->
+  <div class="modal" id="char-modal">
+    <div class="modal-header">
+      <strong>Karakter & Evren Detayları</strong>
+      <button onclick="closeModal('char-modal')">Kapat</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Kayıtlı Karakterler</label>
+        <div class="char-list" id="char-list"></div>
+        <div class="row" style="margin-top:6px;">
+          <button onclick="createNewCharacter()">+ Yeni Karakter</button>
+          <button class="danger" onclick="deleteCurrentCharacter()">Sil</button>
+          <button onclick="resetChat()">Sohbeti Sıfırla</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Karakter Adı</label>
+        <input type="text" id="c-name" placeholder="Örn: Eris Boreas Greyrat" />
+      </div>
+
+      <div class="field">
+        <label>Avatar Görsel URL (İsteğe bağlı)</label>
+        <input type="text" id="c-avatar" placeholder="https://..." />
+      </div>
+
+      <div class="field">
+        <label>Kişilik, Psikoloji & Davranış Kuralları (Detaylı)</label>
+        <small>Karakterin iç dünyası, tepkileri, gururu, zayıflıkları, konuşma tarzı ve sınırları.</small>
+        <textarea class="tall" id="c-personality" placeholder="Karakteri olabildiğince detaylı anlat..."></textarea>
+      </div>
+
+      <div class="field">
+        <label>Fiziksel Görünüm & Kıyafet</label>
+        <textarea id="c-appearance" placeholder="Saç, göz rengi, boy, vücut dili, üzerindeki kıyafetler..."></textarea>
+      </div>
+
+      <div class="field">
+        <label>Dünya / Evren Bilgisi (Lorebook & Sahne)</label>
+        <small>Geçtiği evren, büyü/güç sistemleri, aranızdaki geçmiş ve şu an bulunduğunuz ortam.</small>
+        <textarea class="tall" id="c-lore" placeholder="Evren kuralları, mekan ve mevcut durum..."></textarea>
+      </div>
+
+      <div class="field">
+        <label>Senin Karakterin (User Persona)</label>
+        <small>Karakter sana nasıl hitap etmeli, senin görünümün ve rolün ne?</small>
+        <textarea id="c-user" placeholder="Adın, görünümün, karakterle ilişkin..."></textarea>
+      </div>
+
+      <div class="field">
+        <label>İlk Mesaj (Açılış Sahnesi)</label>
+        <small>Sohbet başladığında veya sıfırlandığında karakterin atacağı ilk mesaj.</small>
+        <textarea class="tall" id="c-greeting" placeholder="*Kılıcını kınına yerleştirip sana doğru döner...*"></textarea>
+      </div>
+
+      <button class="primary" style="padding:12px;" onclick="saveCharacter()">Kaydet ve Uygula</button>
+    </div>
+  </div>
+
+  <!-- API & MODEL AYARLARI MODALI -->
+  <div class="modal" id="settings-modal">
+    <div class="modal-header">
+      <strong>Grok API & Sistem Ayarları</strong>
+      <button onclick="closeModal('settings-modal')">Kapat</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>xAI (Grok) API Key</label>
+        <small>Anahtar sadece senin telefonunun tarayıcı hafızasında tutulur.</small>
+        <input type="password" id="s-apikey" placeholder="xai-..." />
+      </div>
+
+      <div class="field">
+        <label>Grok Modeli</label>
+        <select id="s-model">
+          <option value="grok-3-beta">grok-3-beta (En Yüksek Detay & RP Kalitesi)</option>
+          <option value="grok-3-mini-beta">grok-3-mini-beta (Hızlı & Ekonomik)</option>
+          <option value="grok-2-latest">grok-2-latest</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Yaratıcılık (Temperature: 0.1 - 1.3)</label>
+        <small>Roleplay için 0.85 - 1.0 arası en doğal sonucu verir.</small>
+        <input type="number" id="s-temp" step="0.05" min="0.1" max="1.5" value="0.9" />
+      </div>
+
+      <div class="field">
+        <label>Genel Roleplay Talimatı (Jailbreak / Format Kuralı)</label>
+        <textarea class="tall" id="s-sysprompt"></textarea>
+      </div>
+
+      <button class="primary" style="padding:12px;" onclick="saveSettings()">Ayarları Kaydet</button>
+
+      <hr style="border-color:var(--border); margin:8px 0;" />
+      <div class="row">
+        <button onclick="exportData()" style="flex:1;">Tüm Veriyi Yedekle (JSON)</button>
+        <button onclick="document.getElementById('import-file').click()" style="flex:1;">Yedek Yükle</button>
+        <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importData(event)" />
+      </div>
+    </div>
+  </div>
+
+<script>
+  const DEFAULT_GLOBAL_PROMPT = `Sen sürükleyici, edebî ve psikolojik derinliği yüksek bir anime roleplay motorusun.
+KURALLAR:
+1. Yalnızca sana verilen karakterin bakış açısından, onun kişiliğine, psikolojisine, konuşma tarzına ve evren kurallarına %100 sadık kalarak yaz.
+2. Kullanıcının (User) yerine asla konuşma, onun adına karar verme veya eylemlerini yazma. Sadece kendi karakterinin tepkilerini, düşüncelerini, beden dilini ve çevresel detayları betimle.
+3. Eylemleri ve iç monologları *italik* (tek yıldız), konuşmaları normal metin olarak yaz.
+4. Karakter profilinde verilen en küçük detayları, geçmiş travmaları, alışkanlıkları ve dünya bilgisini sahneye doğal bir şekilde yedir; asla klişe ve yapay bir asistan gibi davranma.
+5. Yanıt dili Türkçe olsun (karakterin özel terimleri hariç).`;
+
+  let state = {
+    apiKey: "",
+    model: "grok-3-beta",
+    temperature: 0.9,
+    globalPrompt: DEFAULT_GLOBAL_PROMPT,
+    activeCharId: null,
+    characters: []
+  };
+
+  function init() {
+    const saved = localStorage.getItem("aether_rp_state");
+    if (saved) {
+      state = { ...state, ...JSON.parse(saved) };
+    }
+    if (!state.characters || state.characters.length === 0) {
+      const demoId = "char_" + Date.now();
+      state.characters = [{
+        id: demoId,
+        name: "Örnek Karakter",
+        avatar: "",
+        personality: "Soğukkanlı, gururlu ama güvenini kazanan kişilere karşı derinden sadık. Duygularını doğrudan söylemek yerine bakışları ve eylemleriyle belli eder.",
+        appearance: "Koyu gümüş saçlı, keskin kehribar gözlü, siyah yüksek yakalı bir palto giyiyor.",
+        lore: "Büyü ve kılıç sanatlarının iç içe geçtiği, soylu hanelerin hüküm sürdüğü karanlık bir fantezi dünyası.",
+        userPersona: "Yolları bu şehirde kesişen gizemli bir gezgin.",
+        greeting: "*Pencerenin kenarında durmuş yağmuru izlerken, kapının açılma sesiyle başını hafifçe omzunun üzerinden çevirir. Kehribar gözleri seni süzer.*\n\n\"Bu saatte kapımı çalacak kadar cesur—ya da aptal—olan kimmiş bakalım?\"",
+        messages: []
+      }];
+      state.activeCharId = demoId;
+    }
+
+    const active = getActiveChar();
+    if (active && active.messages.length === 0 && active.greeting) {
+      active.messages.push({ role: "assistant", content: active.greeting });
+    }
+
+    saveState();
+    loadSettingsToUI();
+    loadCharToUI();
+    renderChat();
+  }
+
+  function saveState() {
+    localStorage.setItem("aether_rp_state", JSON.stringify(state));
+  }
+
+  function getActiveChar() {
+    return state.characters.find(c => c.id === state.activeCharId) || state.characters[0];
+  }
+
+  function openModal(id) {
+    if (id === "char-modal") loadCharToUI();
+    if (id === "settings-modal") loadSettingsToUI();
+    document.getElementById(id).classList.add("open");
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+
+  function loadSettingsToUI() {
+    document.getElementById("s-apikey").value = state.apiKey || "";
+    document.getElementById("s-model").value = state.model || "grok-3-beta";
+    document.getElementById("s-temp").value = state.temperature || 0.9;
+    document.getElementById("s-sysprompt").value = state.globalPrompt || DEFAULT_GLOBAL_PROMPT;
+  }
+
+  function saveSettings() {
+    state.apiKey = document.getElementById("s-apikey").value.trim();
+    state.model = document.getElementById("s-model").value;
+    state.temperature = parseFloat(document.getElementById("s-temp").value) || 0.9;
+    state.globalPrompt = document.getElementById("s-sysprompt").value;
+    saveState();
+    document.getElementById("header-model").textContent = state.model;
+    closeModal("settings-modal");
+  }
+
+  function loadCharToUI() {
+    const list = document.getElementById("char-list");
+    list.innerHTML = "";
+    state.characters.forEach(c => {
+      const chip = document.createElement("div");
+      chip.className = "char-chip" + (c.id === state.activeCharId ? " active" : "");
+      chip.textContent = c.name || "İsimsiz";
+      chip.onclick = () => {
+        state.activeCharId = c.id;
+        saveState();
+        loadCharToUI();
+        renderChat();
+      };
+      list.appendChild(chip);
+    });
+
+    const c = getActiveChar();
+    if (!c) return;
+    document.getElementById("c-name").value = c.name || "";
+    document.getElementById("c-avatar").value = c.avatar || "";
+    document.getElementById("c-personality").value = c.personality || "";
+    document.getElementById("c-appearance").value = c.appearance || "";
+    document.getElementById("c-lore").value = c.lore || "";
+    document.getElementById("c-user").value = c.userPersona || "";
+    document.getElementById("c-greeting").value = c.greeting || "";
+  }
+
+  function saveCharacter() {
+    const c = getActiveChar();
+    if (!c) return;
+    c.name = document.getElementById("c-name").value.trim() || "Karakter";
+    c.avatar = document.getElementById("c-avatar").value.trim();
+    c.personality = document.getElementById("c-personality").value;
+    c.appearance = document.getElementById("c-appearance").value;
+    c.lore = document.getElementById("c-lore").value;
+    c.userPersona = document.getElementById("c-user").value;
+    c.greeting = document.getElementById("c-greeting").value;
+
+    if (c.messages.length === 0 && c.greeting) {
+      c.messages.push({ role: "assistant", content: c.greeting });
+    } else if (c.messages.length === 1 && c.messages[0].role === "assistant" && c.greeting) {
+      c.messages[0].content = c.greeting;
+    }
+
+    saveState();
+    renderChat();
+    closeModal("char-modal");
+  }
+
+  function createNewCharacter() {
+    const id = "char_" + Date.now();
+    state.characters.push({
+      id,
+      name: "Yeni Karakter",
+      avatar: "",
+      personality: "",
+      appearance: "",
+      lore: "",
+      userPersona: "",
+      greeting: "",
+      messages: []
+    });
+    state.activeCharId = id;
+    saveState();
+    loadCharToUI();
+    renderChat();
+  }
+
+  function deleteCurrentCharacter() {
+    if (state.characters.length <= 1) {
+      alert("En az bir karakter kalmalı.");
+      return;
+    }
+    if (!confirm("Bu karakteri ve sohbetini silmek istediğine emin misin?")) return;
+    state.characters = state.characters.filter(c => c.id !== state.activeCharId);
+    state.activeCharId = state.characters[0].id;
+    saveState();
+    loadCharToUI();
+    renderChat();
+  }
+
+  function resetChat() {
+    if (!confirm("Sohbet geçmişi sıfırlanıp ilk mesaja dönülsün mü?")) return;
+    const c = getActiveChar();
+    c.messages = c.greeting ? [{ role: "assistant", content: c.greeting }] : [];
+    saveState();
+    renderChat();
+    closeModal("char-modal");
+  }
+
+  function formatText(text) {
+    let safe = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    safe = safe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    safe = safe.replace(/\*(.+?)\*/g, "<em>$1</em>");
+    return safe;
+  }
+
+  function renderChat() {
+    const c = getActiveChar();
+    document.getElementById("header-name").textContent = c.name;
+    document.getElementById("header-model").textContent = state.model;
+
+    const av = document.getElementById("header-avatar");
+    if (c.avatar) {
+      av.innerHTML = `<img src="${c.avatar}" onerror="this.parentElement.textContent='${c.name[0] || 'A'}'">`;
+    } else {
+      av.textContent = (c.name[0] || "A").toUpperCase();
+    }
+
+    const box = document.getElementById("chat-container");
+    box.innerHTML = "";
+
+    c.messages.forEach((m, idx) => {
+      const div = document.createElement("div");
+      div.className = "msg " + m.role;
+      div.innerHTML = `<div>${formatText(m.content)}</div>`;
+
+      const tools = document.createElement("div");
+      tools.className = "msg-tools";
+
+      const editBtn = document.createElement("span");
+      editBtn.textContent = "Düzenle";
+      editBtn.onclick = () => editMessage(idx);
+      tools.appendChild(editBtn);
+
+      const delBtn = document.createElement("span");
+      delBtn.textContent = "Sil";
+      delBtn.onclick = () => {
+        c.messages.splice(idx, 1);
+        saveState();
+        renderChat();
+      };
+      tools.appendChild(delBtn);
+
+      if (m.role === "assistant" && idx === c.messages.length - 1 && idx > 0) {
+        const regenBtn = document.createElement("span");
+        regenBtn.textContent = "↻ 
