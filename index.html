@@ -427,3 +427,99 @@ ${c.userPersona || "Belirtilmedi"}`;
           c.messages.push({ role: "assistant", content: c.greeting });
         } else if (c.messages.length === 1 && c.messages[0].role === "assistant" && c.greeting) {
           c.messages[0].content 
+ = c.greeting;
+        }
+        saveState();
+        renderChat();
+        closeModal("char-modal");
+      });
+
+      document.getElementById("btn-new-char").addEventListener("click", () => {
+        const id = "char_" + Date.now();
+        state.characters.push({
+          id, name: "Yeni Karakter", avatar: "", personality: "", appearance: "", lore: "", userPersona: "", greeting: "", messages: []
+        });
+        state.activeCharId = id;
+        saveState();
+        loadCharToUI();
+        renderChat();
+      });
+
+      document.getElementById("btn-del-char").addEventListener("click", () => {
+        if (state.characters.length <= 1) return alert("En az 1 karakter kalmalı.");
+        if (!confirm("Bu karakteri ve sohbetini silmek istediğine emin misin?")) return;
+        state.characters = state.characters.filter(c => c.id !== state.activeCharId);
+        state.activeCharId = state.characters[0].id;
+        saveState();
+        loadCharToUI();
+        renderChat();
+      });
+
+      document.getElementById("btn-reset-chat").addEventListener("click", () => {
+        if (!confirm("Sohbet sıfırlanıp ilk mesaja dönülsün mü?")) return;
+        const c = getActiveChar();
+        c.messages = c.greeting ? [{ role: "assistant", content: c.greeting }] : [];
+        saveState();
+        renderChat();
+        closeModal("char-modal");
+      });
+
+      document.getElementById("send-btn").addEventListener("click", async () => {
+        if (!state.apiKey) {
+          alert("Önce sağ üstteki API butonundan Grok API anahtarını girmelisin.");
+          openModal("settings-modal");
+          return;
+        }
+        const input = document.getElementById("user-input");
+        const text = input.value.trim();
+        if (!text) return;
+
+        const c = getActiveChar();
+        c.messages.push({ role: "user", content: text });
+        input.value = "";
+        input.style.height = "42px";
+        saveState();
+        renderChat();
+        await fetchGrokReply();
+      });
+
+      document.getElementById("btn-export").addEventListener("click", () => {
+        const exportObj = { ...state, apiKey: "" };
+        const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `aetherrp_yedek_${new Date().toISOString().slice(0,10)}.json`;
+        a.click();
+      });
+
+      document.getElementById("btn-import").addEventListener("click", () => {
+        document.getElementById("import-file").click();
+      });
+
+      document.getElementById("import-file").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            const currentKey = state.apiKey;
+            state = { ...state, ...imported, apiKey: currentKey };
+            saveState();
+            loadCharToUI();
+            renderChat();
+            alert("Yedek yüklendi.");
+          } catch { alert("Geçersiz dosya."); }
+        };
+        reader.readAsText(file);
+      });
+
+      const textarea = document.getElementById("user-input");
+      textarea.addEventListener("input", function() {
+        this.style.height = "42px";
+        this.style.height = Math.min(this.scrollHeight, 130) + "px";
+      });
+    });
+  </script>
+</body>
+</html>
